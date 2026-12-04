@@ -1,0 +1,1 @@
+const router=require('express').Router();const protect=require('../middleware/auth');const c=require('../controllers/userController');router.use(protect);router.get('/',c.search);router.patch('/profile',c.update);module.exports=router;

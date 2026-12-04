@@ -1,0 +1,1 @@
+const router=require('express').Router();const protect=require('../middleware/auth');const c=require('../controllers/messageController');router.use(protect);router.get('/:conversationId',c.list);router.post('/',c.create);router.delete('/:id',c.remove);router.post('/:id/reactions',c.react);module.exports=router;

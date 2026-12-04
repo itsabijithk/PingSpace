@@ -1,0 +1,1 @@
+const router=require('express').Router();const protect=require('../middleware/auth');const c=require('../controllers/conversationController');router.use(protect);router.get('/',c.list);router.post('/',c.create);module.exports=router;

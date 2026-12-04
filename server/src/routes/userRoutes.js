@@ -1,1 +1,1 @@
-const router=require('express').Router();const protect=require('../middleware/auth');const c=require('../controllers/userController');router.use(protect);router.get('/',c.search);router.patch('/profile',c.update);module.exports=router;
+const router=require('express').Router();const protect=require('../middleware/auth');const c=require('../controllers/userController');router.use(protect);router.get('/',c.search);router.patch('/profile',c.update);router.patch('/:userId/block',c.block);router.delete('/:userId/block',c.unblock);module.exports=router;

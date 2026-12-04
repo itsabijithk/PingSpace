@@ -3,6 +3,10 @@ client/node_modules
 server/node_modules
 client/dist
 server/.env
+.env.*
+!.env.example
+!**/.env.example
+server/uploads/
 .env
 coverage
 .DS_Store

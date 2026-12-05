@@ -14,7 +14,7 @@ let clientApiKey;
 async function generateReply(history) {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) throw new AIServiceError(503, 'PingSpace AI is not configured. Add GEMINI_API_KEY to the server environment.', 'GEMINI_API_KEY_MISSING');
-  const model = process.env.GEMINI_MODEL?.trim() || 'gemini-3.8-flash';
+  const model = process.env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash-lite';
 
   try {
     if (!client || clientApiKey !== apiKey) {
@@ -37,7 +37,8 @@ async function generateReply(history) {
     // Keep provider error bodies private; return only safe, actionable categories.
     const status = Number(error?.status || error?.statusCode);
     if (status === 401 || status === 403) throw new AIServiceError(503, 'PingSpace AI credentials were rejected. Check GEMINI_API_KEY in the server environment.', 'GEMINI_AUTH_FAILED');
-    if (status === 404 || status === 400) throw new AIServiceError(503, 'PingSpace AI model configuration is invalid. Check GEMINI_MODEL in the server environment.', 'GEMINI_MODEL_INVALID');
+    if (status === 404) throw new AIServiceError(503, 'Gemini could not find the configured model. Set GEMINI_MODEL to a model enabled for your API key.', 'GEMINI_MODEL_NOT_FOUND');
+    if (status === 400) throw new AIServiceError(503, 'Gemini rejected the request settings. Check the server AI request configuration.', 'GEMINI_REQUEST_REJECTED');
     if (status === 429) throw new AIServiceError(503, 'PingSpace AI is temporarily at its usage limit. Please try again later.', 'GEMINI_RATE_LIMITED');
     if (error?.name === 'AbortError' || /timeout|timed out/i.test(String(error?.name || ''))) throw new AIServiceError(504, 'PingSpace AI took too long to respond. Please try again.', 'GEMINI_TIMEOUT');
     throw new AIServiceError(502, 'PingSpace AI could not reach its provider. Please try again.', 'GEMINI_REQUEST_FAILED');

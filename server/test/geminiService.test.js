@@ -36,7 +36,7 @@ test('Gemini service sends ordered history and returns generated text', async ()
   delete process.env.GEMINI_MODEL;
   const result = await generateReply([{ role: 'user', content: 'First' }, { role: 'assistant', content: 'Reply' }, { role: 'user', content: 'Next' }]);
   assert.equal(constructedWithKey, 'test-gemini-key');
-  assert.equal(request.model, 'gemini-3.8-flash');
+  assert.equal(request.model, 'gemini-3.5-flash-lite');
   assert.deepEqual(request.contents.map(({ role }) => role), ['user', 'model', 'user']);
   assert.equal(request.contents[1].parts[0].text, 'Reply');
   assert.equal(result.text, 'Gemini test response');
@@ -54,7 +54,9 @@ test('Gemini provider failures return safe actionable errors without leaking pro
   providerError = Object.assign(new Error('private provider response'), { status: 403 });
   await assert.rejects(generateReply([{ role: 'user', content: 'Hello' }]), (error) => error.code === 'GEMINI_AUTH_FAILED' && !error.message.includes('private provider response'));
   providerError = Object.assign(new Error('private provider response'), { status: 404 });
-  await assert.rejects(generateReply([{ role: 'user', content: 'Hello' }]), (error) => error.code === 'GEMINI_MODEL_INVALID');
+  await assert.rejects(generateReply([{ role: 'user', content: 'Hello' }]), (error) => error.code === 'GEMINI_MODEL_NOT_FOUND');
+  providerError = Object.assign(new Error('private provider response'), { status: 400 });
+  await assert.rejects(generateReply([{ role: 'user', content: 'Hello' }]), (error) => error.code === 'GEMINI_REQUEST_REJECTED');
   providerError = Object.assign(new Error('request timed out'), { name: 'AbortError' });
   await assert.rejects(generateReply([{ role: 'user', content: 'Hello' }]), (error) => error.code === 'GEMINI_TIMEOUT' && error.status === 504);
   providerError = null;

@@ -49,7 +49,7 @@ Demo credentials: `demo@pingspace.app` / `PingSpace123!`.
 
 See [`server/.env.example`](server/.env.example). Never commit `.env` or real credentials. `JWT_SECRET` should be a long random value.
 
-PingSpace AI uses Gemini. Store `GEMINI_API_KEY` only in the server environment, never in a `VITE_` variable or client bundle. The model is configurable with `GEMINI_MODEL` and defaults to `gemini-3.8-flash`. File uploads are stored privately in `server/uploads` during development; the directory is excluded from Git. Production deployments should use durable private object storage through the storage adapter (`put`, `open`, `remove`).
+PingSpace AI uses Gemini. Store `GEMINI_API_KEY` only in the server environment, never in a `VITE_` variable or client bundle. The model is configurable with `GEMINI_MODEL` and defaults to `gemini-3.5-flash-lite`. File uploads are stored privately in `server/uploads` during development; the directory is excluded from Git. Production deployments should use durable private object storage through the storage adapter (`put`, `open`, `remove`).
 
 ## Deploying to Vercel and Render
 

@@ -18,7 +18,7 @@ async function generateReply(history) {
 
   try {
     if (!client || clientApiKey !== apiKey) {
-      client = new GoogleGenAI({ apiKey });
+      client = new GoogleGenAI({ apiKey, httpOptions: { timeout: 30000, retryOptions: { attempts: 1 } } });
       clientApiKey = apiKey;
     }
     const response = await client.models.generateContent({
@@ -34,8 +34,13 @@ async function generateReply(history) {
     return { text, model };
   } catch (error) {
     if (error instanceof AIServiceError) throw error;
-    // Provider errors may include sensitive request details; keep them server-side.
-    throw new AIServiceError(502, 'PingSpace AI could not respond. Please try again.', 'GEMINI_REQUEST_FAILED');
+    // Keep provider error bodies private; return only safe, actionable categories.
+    const status = Number(error?.status || error?.statusCode);
+    if (status === 401 || status === 403) throw new AIServiceError(503, 'PingSpace AI credentials were rejected. Check GEMINI_API_KEY in the server environment.', 'GEMINI_AUTH_FAILED');
+    if (status === 404 || status === 400) throw new AIServiceError(503, 'PingSpace AI model configuration is invalid. Check GEMINI_MODEL in the server environment.', 'GEMINI_MODEL_INVALID');
+    if (status === 429) throw new AIServiceError(503, 'PingSpace AI is temporarily at its usage limit. Please try again later.', 'GEMINI_RATE_LIMITED');
+    if (error?.name === 'AbortError' || /timeout|timed out/i.test(String(error?.name || ''))) throw new AIServiceError(504, 'PingSpace AI took too long to respond. Please try again.', 'GEMINI_TIMEOUT');
+    throw new AIServiceError(502, 'PingSpace AI could not reach its provider. Please try again.', 'GEMINI_REQUEST_FAILED');
   }
 }
 

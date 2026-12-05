@@ -9,11 +9,14 @@ const originalApiKey = process.env.GEMINI_API_KEY;
 const originalModel = process.env.GEMINI_MODEL;
 let request;
 let constructedWithKey;
+let constructedOptions;
+let providerError;
 
 class FakeGoogleGenAI {
-  constructor({ apiKey }) {
+  constructor({ apiKey, httpOptions }) {
     constructedWithKey = apiKey;
-    this.models = { generateContent: async (value) => { request = value; return { text: 'Gemini test response' }; } };
+    constructedOptions = httpOptions;
+    this.models = { generateContent: async (value) => { request = value; if (providerError) throw providerError; return { text: 'Gemini test response' }; } };
   }
 }
 
@@ -37,9 +40,22 @@ test('Gemini service sends ordered history and returns generated text', async ()
   assert.deepEqual(request.contents.map(({ role }) => role), ['user', 'model', 'user']);
   assert.equal(request.contents[1].parts[0].text, 'Reply');
   assert.equal(result.text, 'Gemini test response');
+  assert.equal(constructedOptions.timeout, 30000);
+  assert.equal(constructedOptions.retryOptions.attempts, 1);
 });
 
 test('Gemini service reports missing credentials without contacting the provider', async () => {
   delete process.env.GEMINI_API_KEY;
   await assert.rejects(generateReply([{ role: 'user', content: 'Hello' }]), (error) => error.code === 'GEMINI_API_KEY_MISSING' && error.status === 503);
+});
+
+test('Gemini provider failures return safe actionable errors without leaking provider details', async () => {
+  process.env.GEMINI_API_KEY = 'test-gemini-key';
+  providerError = Object.assign(new Error('private provider response'), { status: 403 });
+  await assert.rejects(generateReply([{ role: 'user', content: 'Hello' }]), (error) => error.code === 'GEMINI_AUTH_FAILED' && !error.message.includes('private provider response'));
+  providerError = Object.assign(new Error('private provider response'), { status: 404 });
+  await assert.rejects(generateReply([{ role: 'user', content: 'Hello' }]), (error) => error.code === 'GEMINI_MODEL_INVALID');
+  providerError = Object.assign(new Error('request timed out'), { name: 'AbortError' });
+  await assert.rejects(generateReply([{ role: 'user', content: 'Hello' }]), (error) => error.code === 'GEMINI_TIMEOUT' && error.status === 504);
+  providerError = null;
 });

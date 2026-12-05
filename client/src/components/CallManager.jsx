@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Camera, CameraOff, Mic, MicOff, Phone, PhoneOff, Video } from 'lucide-react';
+import { Camera, CameraOff, Mic, MicOff, Phone, PhoneOff, Video, Volume2 } from 'lucide-react';
 import { apiUrl } from '../lib/api.js';
 
 function callId() { return globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`; }
@@ -8,6 +8,7 @@ export default function CallManager({ socket, token, user }) {
   const [call, setCall] = useState(null);
   const [muted, setMuted] = useState(false);
   const [cameraOff, setCameraOff] = useState(false);
+  const [playbackBlocked, setPlaybackBlocked] = useState(false);
   const localVideo = useRef(null); const remoteVideo = useRef(null); const remoteAudio = useRef(null);
   const callRef = useRef(call); const pcRef = useRef(null); const streamRef = useRef(null); const candidates = useRef([]); const endTimer = useRef(null); const manager = useRef({});
   callRef.current = call;
@@ -21,7 +22,7 @@ export default function CallManager({ socket, token, user }) {
     clearTimeout(endTimer.current); endTimer.current = null;
     if (pcRef.current) { pcRef.current.ontrack = null; pcRef.current.onicecandidate = null; pcRef.current.onconnectionstatechange = null; pcRef.current.close(); pcRef.current = null; }
     if (streamRef.current) { streamRef.current.getTracks().forEach((track) => track.stop()); streamRef.current = null; }
-    candidates.current = []; setMuted(false); setCameraOff(false);
+    candidates.current = []; setMuted(false); setCameraOff(false); setPlaybackBlocked(false);
   }
   function finish(reason, shouldNotify = true) {
     const current = callRef.current;
@@ -35,7 +36,10 @@ export default function CallManager({ socket, token, user }) {
     if (callRef.current?.callId !== current.callId) return null;
     const pc = new RTCPeerConnection({ iceServers: configuration }); pcRef.current = pc;
     streamRef.current?.getTracks().forEach((track) => pc.addTrack(track, streamRef.current));
-    pc.ontrack = (event) => { const remoteStream = event.streams?.[0] || new MediaStream([event.track]); updateCall((old) => old ? { ...old, remoteStream, status: 'connected' } : old); };
+    pc.ontrack = (event) => {
+      const remoteStream = event.streams?.[0] || new MediaStream([event.track]);
+      updateCall((old) => old ? { ...old, remoteStream, status: 'connected' } : old);
+    };
     pc.onicecandidate = (event) => { if (event.candidate) socket.emit('call:ice-candidate', { callId: current.callId, payload: event.candidate }); };
     pc.onconnectionstatechange = () => {
       if (pc.connectionState === 'connected') { clearTimeout(endTimer.current); updateCall((old) => old ? { ...old, status: 'connected' } : old); }
@@ -112,7 +116,22 @@ export default function CallManager({ socket, token, user }) {
     return () => { socket.off('call:incoming', incoming); socket.off('call:accepted', accepted); socket.off('call:ended', ended); socket.off('call:offer', offer); socket.off('call:answer', answer); socket.off('call:ice-candidate', candidate); window.removeEventListener('pingspace:start-call', start); closeMedia(); };
   }, [socket]);
   useEffect(() => { if (localVideo.current && streamRef.current) localVideo.current.srcObject = streamRef.current; }, [call?.status]);
-  useEffect(() => { if (remoteVideo.current && call?.remoteStream) remoteVideo.current.srcObject = call.remoteStream; if (remoteAudio.current && call?.remoteStream) remoteAudio.current.srcObject = call.remoteStream; }, [call?.remoteStream]);
+  useEffect(() => {
+    const output = call?.type === 'audio' ? remoteAudio.current : remoteVideo.current;
+    if (!output || !call?.remoteStream) return;
+    output.srcObject = call.remoteStream;
+    output.muted = false;
+    output.volume = 1;
+    output.play().then(() => setPlaybackBlocked(false)).catch(() => setPlaybackBlocked(true));
+  }, [call?.remoteStream, call?.type]);
+
+  async function enableRemoteAudio() {
+    const output = call?.type === 'audio' ? remoteAudio.current : remoteVideo.current;
+    try {
+      if (output && call?.remoteStream) { output.srcObject = call.remoteStream; output.muted = false; output.volume = 1; await output.play(); }
+      setPlaybackBlocked(false);
+    } catch { setPlaybackBlocked(true); }
+  }
 
   function toggleMic() { const enabled = !muted; streamRef.current?.getAudioTracks().forEach((track) => { track.enabled = !enabled; }); setMuted(enabled); }
   function toggleCamera() { const disabled = !cameraOff; streamRef.current?.getVideoTracks().forEach((track) => { track.enabled = !disabled; }); setCameraOff(disabled); }
@@ -121,8 +140,9 @@ export default function CallManager({ socket, token, user }) {
   return <div className="call-backdrop"><section className={`call-panel ${call.type === 'video' ? 'video-call' : ''}`} role="dialog" aria-modal="true" aria-label={`${call.type} call`}>
     <div className="call-heading"><div className="call-type-icon">{call.type === 'video' ? <Video/> : <Phone/>}</div><div><b>{call.peerName || 'PingSpace contact'}</b><small>{label}</small></div></div>
     {call.type === 'video' && <div className="call-videos">{call.remoteStream ? <video ref={remoteVideo} autoPlay playsInline/> : <div className="call-remote-placeholder">Waiting for {call.peerName || 'the other person'}…</div>}<video className="call-local-video" ref={localVideo} autoPlay muted playsInline/></div>}
-    {call.type === 'audio' && <><div className="audio-call-avatar">{(call.peerName || 'P').slice(0,1).toUpperCase()}</div><audio ref={remoteAudio} autoPlay/></>}
+    {call.type === 'audio' && <><div className="audio-call-avatar">{(call.peerName || 'P').slice(0,1).toUpperCase()}</div><audio ref={remoteAudio} autoPlay playsInline/></>}
+    {playbackBlocked && call.remoteStream && <div className="call-error" role="alert">Audio playback was blocked by the browser. Tap “Enable audio” to hear the call.</div>}
     {call.error && <div className="call-error" role="alert">{call.error}</div>}
-    <div className="call-controls">{call.direction === 'incoming' && call.status === 'incoming' ? <><button className="call-accept" onClick={acceptIncoming} aria-label="Accept call"><Phone/></button><button className="call-reject" onClick={() => finish('declined')} aria-label="Decline call"><PhoneOff/></button></> : call.direction !== 'error' && <><button onClick={toggleMic} aria-label={muted ? 'Unmute microphone' : 'Mute microphone'}>{muted ? <MicOff/> : <Mic/>}</button>{call.type === 'video' && <button onClick={toggleCamera} aria-label={cameraOff ? 'Turn camera on' : 'Turn camera off'}>{cameraOff ? <CameraOff/> : <Camera/>}</button>}<button className="call-reject" onClick={() => finish('ended')} aria-label="End call"><PhoneOff/></button></>}{call.direction === 'error' && <button className="call-reject" onClick={() => finish()} aria-label="Close call message"><PhoneOff/></button>}</div>
+    <div className="call-controls">{call.direction === 'incoming' && call.status === 'incoming' ? <><button className="call-accept" onClick={acceptIncoming} aria-label="Accept call"><Phone/></button><button className="call-reject" onClick={() => finish('declined')} aria-label="Decline call"><PhoneOff/></button></> : call.direction !== 'error' && <>{playbackBlocked && <button className="call-enable-audio" onClick={enableRemoteAudio} aria-label="Enable audio"><Volume2/><span>Enable audio</span></button>}<button onClick={toggleMic} aria-label={muted ? 'Unmute microphone' : 'Mute microphone'}>{muted ? <MicOff/> : <Mic/>}</button>{call.type === 'video' && <button onClick={toggleCamera} aria-label={cameraOff ? 'Turn camera on' : 'Turn camera off'}>{cameraOff ? <CameraOff/> : <Camera/>}</button>}<button className="call-reject" onClick={() => finish('ended')} aria-label="End call"><PhoneOff/></button></>}{call.direction === 'error' && <button className="call-reject" onClick={() => finish()} aria-label="Close call message"><PhoneOff/></button>}</div>
   </section></div>;
 }

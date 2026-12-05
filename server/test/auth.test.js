@@ -13,12 +13,12 @@ let savedUser;
 let server; let baseUrl;
 
 test.before(async () => {
-  User.exists = async ({ email }) => savedUser?.email === email ? { _id: userId } : null;
-  User.create = async ({ name, email, password }) => {
-    savedUser = { _id: userId, name, email, password, toJSON() { return { _id: this._id, name: this.name, email: this.email }; } };
+  User.exists = async (query) => savedUser && ((query.email && savedUser.email === query.email) || (query.phone && savedUser.phone === query.phone)) ? { _id: userId } : null;
+  User.create = async ({ name, email, phone, password }) => {
+    savedUser = { _id: userId, name, email, phone, password, toJSON() { return { _id: this._id, name: this.name, email: this.email, phone: this.phone }; } };
     return savedUser;
   };
-  User.findOne = (query) => ({ select: async () => savedUser?.email === query.email ? savedUser : null });
+  User.findOne = (query) => ({ select: async () => savedUser && ((query.email && savedUser.email === query.email) || (query.phone && savedUser.phone === query.phone)) ? savedUser : null });
   User.findById = async (id) => String(id) === userId ? savedUser : null;
   const app = express(); app.use(express.json()); app.use('/api/auth', require('../src/routes/authRoutes'));
   app.get('/api/protected', require('../src/middleware/auth'), (req, res) => res.json({ user: req.user.toJSON() }));
@@ -31,7 +31,7 @@ test.after(async () => {
 });
 
 test('registration hashes the password and returns a signed session without password data', async () => {
-  const response = await fetch(`${baseUrl}/api/auth/register`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Test User', email: 'test@example.test', password: 'safe-test-password' }) });
+  const response = await fetch(`${baseUrl}/api/auth/register`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Test User', email: 'test@example.test', phone: '+919876543210', password: 'safe-test-password' }) });
   const body = await response.json();
   assert.equal(response.status, 201);
   assert.equal(await bcrypt.compare('safe-test-password', savedUser.password), true);
@@ -39,10 +39,20 @@ test('registration hashes the password and returns a signed session without pass
   assert.equal(jwt.verify(body.token, process.env.JWT_SECRET).id, userId);
 });
 
+test('registration rejects invalid or duplicate phone numbers', async () => {
+  const requestRegistration = (payload) => fetch(`${baseUrl}/api/auth/register`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+  const duplicate = await requestRegistration({ name: 'Other User', email: 'other@example.test', phone: '+919876543210', password: 'safe-test-password' });
+  assert.equal(duplicate.status, 409);
+  const invalid = await requestRegistration({ name: 'Other User', email: 'other@example.test', phone: '9876543210', password: 'safe-test-password' });
+  assert.equal(invalid.status, 400);
+});
+
 test('login accepts the right password and rejects the wrong password', async () => {
-  const login = (password) => fetch(`${baseUrl}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'test@example.test', password }) });
-  const success = await login('safe-test-password'); assert.equal(success.status, 200); assert.ok((await success.json()).token);
-  const failure = await login('wrong-password'); assert.equal(failure.status, 401);
+  const login = (identifier, password) => fetch(`${baseUrl}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ identifier, password }) });
+  const emailSuccess = await login('TEST@example.test', 'safe-test-password'); assert.equal(emailSuccess.status, 200); assert.ok((await emailSuccess.json()).token);
+  const phoneSuccess = await login('+91 98765-43210', 'safe-test-password'); assert.equal(phoneSuccess.status, 200); assert.ok((await phoneSuccess.json()).token);
+  const failure = await login('test@example.test', 'wrong-password'); assert.equal(failure.status, 401);
+  const invalidPhone = await login('9876543210', 'safe-test-password'); assert.equal(invalidPhone.status, 400);
 });
 
 test('protected routes reject missing sessions and accept valid sessions', async () => {

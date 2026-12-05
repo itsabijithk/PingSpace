@@ -8,7 +8,7 @@ const userId = new mongoose.Types.ObjectId(); const conversationId = new mongoos
 process.env.JWT_SECRET = 'ai-api-test-secret';
 let providerCalls = 0; let messages = []; let lastOwnerFilter;
 
-const servicePath = require.resolve('../src/services/openaiService');
+const servicePath = require.resolve('../src/services/geminiService');
 const originalService = require.cache[servicePath];
 require.cache[servicePath] = { id: servicePath, filename: servicePath, loaded: true, exports: { generateReply: async (history) => { providerCalls++; assert.equal(history.at(-1).role, 'user'); return { text: 'A helpful test response.', model: 'mock-configured-model' }; }, AIServiceError: class AIServiceError extends Error {} } };
 const User = require('../src/models/User'); const AIConversation = require('../src/models/AIConversation'); const AIMessage = require('../src/models/AIMessage');

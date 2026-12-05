@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { apiUrl } from '../lib/api.js';
 import { ArrowLeft, Plus, Sparkles } from 'lucide-react';
 import AiMessageList from '../components/AiMessageList.jsx';
 import AiComposer from '../components/AiComposer.jsx';
@@ -31,7 +32,7 @@ export default function AiAssistantPage({ conversation, onNewConversation, onCon
     if (!conversation) { setLoading(false); return undefined; }
     let active = true;
     setLoading(true);
-    fetch('/api/ai/conversations/' + conversation._id + '/messages', { headers: { Authorization: 'Bearer ' + token } })
+    fetch(apiUrl('/api/ai/conversations/' + conversation._id + '/messages'), { headers: { Authorization: 'Bearer ' + token } })
       .then(async (response) => {
         const data = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(data.message || 'Could not load this conversation. Please try again.');
@@ -60,7 +61,7 @@ export default function AiAssistantPage({ conversation, onNewConversation, onCon
       if (!target) target = await onNewConversation();
       pendingMessage.current = { message: optimistic, conversationId: target._id };
       currentConversationId.current = target._id;
-      const response = await fetch('/api/ai/conversations/' + target._id + '/messages', {
+      const response = await fetch(apiUrl('/api/ai/conversations/' + target._id + '/messages'), {
         method: 'POST', headers, body: JSON.stringify({ text: prompt }),
       });
       const data = await response.json().catch(() => ({}));

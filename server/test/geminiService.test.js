@@ -1,0 +1,45 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+
+const sdkPath = require.resolve('@google/genai');
+const servicePath = require.resolve('../src/services/geminiService');
+const originalSdk = require.cache[sdkPath];
+const originalService = require.cache[servicePath];
+const originalApiKey = process.env.GEMINI_API_KEY;
+const originalModel = process.env.GEMINI_MODEL;
+let request;
+let constructedWithKey;
+
+class FakeGoogleGenAI {
+  constructor({ apiKey }) {
+    constructedWithKey = apiKey;
+    this.models = { generateContent: async (value) => { request = value; return { text: 'Gemini test response' }; } };
+  }
+}
+
+require.cache[sdkPath] = { id: sdkPath, filename: sdkPath, loaded: true, exports: { GoogleGenAI: FakeGoogleGenAI } };
+delete require.cache[servicePath];
+const { generateReply } = require('../src/services/geminiService');
+
+test.after(() => {
+  if (originalApiKey === undefined) delete process.env.GEMINI_API_KEY; else process.env.GEMINI_API_KEY = originalApiKey;
+  if (originalModel === undefined) delete process.env.GEMINI_MODEL; else process.env.GEMINI_MODEL = originalModel;
+  if (originalSdk) require.cache[sdkPath] = originalSdk; else delete require.cache[sdkPath];
+  if (originalService) require.cache[servicePath] = originalService; else delete require.cache[servicePath];
+});
+
+test('Gemini service sends ordered history and returns generated text', async () => {
+  process.env.GEMINI_API_KEY = 'test-gemini-key';
+  delete process.env.GEMINI_MODEL;
+  const result = await generateReply([{ role: 'user', content: 'First' }, { role: 'assistant', content: 'Reply' }, { role: 'user', content: 'Next' }]);
+  assert.equal(constructedWithKey, 'test-gemini-key');
+  assert.equal(request.model, 'gemini-3.8-flash');
+  assert.deepEqual(request.contents.map(({ role }) => role), ['user', 'model', 'user']);
+  assert.equal(request.contents[1].parts[0].text, 'Reply');
+  assert.equal(result.text, 'Gemini test response');
+});
+
+test('Gemini service reports missing credentials without contacting the provider', async () => {
+  delete process.env.GEMINI_API_KEY;
+  await assert.rejects(generateReply([{ role: 'user', content: 'Hello' }]), (error) => error.code === 'GEMINI_API_KEY_MISSING' && error.status === 503);
+});

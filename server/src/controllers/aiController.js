@@ -1,7 +1,7 @@
 const mongoose = require('mongoose');
 const AIConversation = require('../models/AIConversation');
 const AIMessage = require('../models/AIMessage');
-const { generateReply, AIServiceError } = require('../services/openaiService');
+const { generateReply, AIServiceError } = require('../services/geminiService');
 
 function conversationView(c) {
   return { _id: c._id, title: c.title, preview: c.preview, createdAt: c.createdAt, updatedAt: c.updatedAt };

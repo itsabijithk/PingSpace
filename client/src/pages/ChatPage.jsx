@@ -5,6 +5,7 @@ import Sidebar from '../components/Sidebar.jsx';
 import Conversation from '../components/Conversation.jsx';
 import AiAssistantPage from './AiAssistantPage.jsx';
 import CallManager from '../components/CallManager.jsx';
+import { apiUrl, SOCKET_URL } from '../lib/api.js';
 
 const validId = (id) => /^[a-f\d]{24}$/i.test(String(id || ''));
 async function readResponse(response, fallback) {
@@ -43,7 +44,7 @@ export default function ChatPage({ theme, setTheme }) {
 
   const loadConversations = useCallback(async () => {
     try {
-      const data = await readResponse(await fetch('/api/conversations', { headers }), 'Could not load conversations.');
+      const data = await readResponse(await fetch(apiUrl('/api/conversations'), { headers }), 'Could not load conversations.');
       const list = Array.isArray(data.conversations) ? data.conversations : [];
       setConversations(list); setListError('');
       if (!activeRef.current) {
@@ -60,7 +61,7 @@ export default function ChatPage({ theme, setTheme }) {
 
   const loadAI = useCallback(async () => {
     try {
-      const data = await readResponse(await fetch('/api/ai/conversations', { headers }), 'Could not load AI conversations.');
+      const data = await readResponse(await fetch(apiUrl('/api/ai/conversations'), { headers }), 'Could not load AI conversations.');
       const list = data.conversations || [];
       setAIConversations(list); setAiError('');
       setActiveAI((current) => current || list.find((conversation) => conversation._id === localStorage.getItem('activeAIConversationId')) || null);
@@ -69,7 +70,7 @@ export default function ChatPage({ theme, setTheme }) {
 
   useEffect(() => {
     loadConversations(); loadAI();
-    const client = io('/', { auth: { token }, reconnection: true, reconnectionAttempts: 8, timeout: 10000 });
+    const client = io(SOCKET_URL, { auth: { token }, reconnection: true, reconnectionAttempts: 8, timeout: 10000 });
     socket.current = client; setSocketClient(client);
     client.on('connect_error', () => setListError('Live connection is unavailable. Messages can still be loaded; reconnecting…'));
     client.on('connect', () => setListError(''));
@@ -99,7 +100,7 @@ export default function ChatPage({ theme, setTheme }) {
     let cancelled = false;
     setMessages([]); setMessagesFor(null); setMessageError(''); setMessageLoading(true); setTyping(false);
     socket.current?.emit('conversation:join', id);
-    fetch(`/api/messages/${id}`, { headers })
+    fetch(apiUrl(`/api/messages/${id}`), { headers })
       .then((response) => readResponse(response, 'Could not load messages for this conversation.'))
       .then((data) => { if (!cancelled && messageRequest.current === requestId) { if (data.clearedAt) clearedAtByConversation.current[id] = data.clearedAt; else delete clearedAtByConversation.current[id]; const history = Array.isArray(data.messages) ? data.messages : []; setMessages((old) => { const merged = [...history]; for (const message of old) if ((!data.clearedAt || new Date(message.createdAt) > new Date(data.clearedAt)) && !merged.some((item) => item._id === message._id)) merged.push(message); return merged.sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt)); }); setMessagesFor(id); } })
       .catch((error) => { if (!cancelled && messageRequest.current === requestId) setMessageError(error instanceof TypeError ? 'PingSpace could not reach the server. Check your connection and try again.' : error.message || 'Could not load messages.'); })
@@ -114,7 +115,7 @@ export default function ChatPage({ theme, setTheme }) {
   }
   async function send(text) {
     if (!active?._id) throw new Error('Choose a conversation before sending a message.');
-    const data = await readResponse(await fetch('/api/messages', { method: 'POST', headers, body: JSON.stringify({ conversationId: active._id, text }) }), 'Message could not be sent.');
+    const data = await readResponse(await fetch(apiUrl('/api/messages'), { method: 'POST', headers, body: JSON.stringify({ conversationId: active._id, text }) }), 'Message could not be sent.');
     setMessages((old) => old.some((message) => message._id === data.message._id) ? old : [...old, data.message]); loadConversations();
   }
   function upload(file, text = '') {
@@ -122,7 +123,7 @@ export default function ChatPage({ theme, setTheme }) {
     return new Promise((resolve, reject) => {
       const data = new FormData(); data.append('file', file); if (text) data.append('text', text);
       setUploadProgress(0); setUploadError('');
-      const request = new XMLHttpRequest(); request.open('POST', `/api/messages/${active._id}/attachments`); request.setRequestHeader('Authorization', `Bearer ${token}`);
+      const request = new XMLHttpRequest(); request.open('POST', apiUrl(`/api/messages/${active._id}/attachments`)); request.setRequestHeader('Authorization', `Bearer ${token}`);
       request.upload.onprogress = (event) => { if (event.lengthComputable) setUploadProgress(Math.round((event.loaded / event.total) * 100)); };
       request.onerror = () => { const message = 'Upload failed. Check your connection and try again.'; setUploadError(message); reject(new Error(message)); };
       request.onload = () => {
@@ -134,26 +135,26 @@ export default function ChatPage({ theme, setTheme }) {
     });
   }
   async function createConversation(payload) {
-    const data = await readResponse(await fetch('/api/conversations', { method: 'POST', headers, body: JSON.stringify(payload) }), 'Could not create a conversation.');
+    const data = await readResponse(await fetch(apiUrl('/api/conversations'), { method: 'POST', headers, body: JSON.stringify(payload) }), 'Could not create a conversation.');
     await loadConversations(); selectConversation(data.conversation);
   }
   async function createAIConversation() {
-    const data = await readResponse(await fetch('/api/ai/conversations', { method: 'POST', headers, body: '{}' }), 'Could not create a PingSpace AI conversation.');
+    const data = await readResponse(await fetch(apiUrl('/api/ai/conversations'), { method: 'POST', headers, body: '{}' }), 'Could not create a PingSpace AI conversation.');
     setAIConversations((old) => [data.conversation, ...old.filter((item) => item._id !== data.conversation._id)]);
     localStorage.setItem('activeAIConversationId', data.conversation._id);
     setActiveAI(data.conversation); setActiveView('ai'); setMobileOpen(false); return data.conversation;
   }
   function updateAIConversation(conversation) { setAIConversations((old) => [conversation, ...old.filter((item) => item._id !== conversation._id)].sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt))); setActiveAI(conversation); localStorage.setItem('activeAIConversationId', conversation._id); }
   async function removeMessage(id) {
-    try { await readResponse(await fetch(`/api/messages/${id}`, { method: 'DELETE', headers }), 'Could not delete this message.'); setMessages((old) => old.filter((item) => item._id !== id)); }
+    try { await readResponse(await fetch(apiUrl(`/api/messages/${id}`), { method: 'DELETE', headers }), 'Could not delete this message.'); setMessages((old) => old.filter((item) => item._id !== id)); }
     catch (error) { setMessageError(error.message); }
   }
   async function react(id, emoji) {
-    try { const data = await readResponse(await fetch(`/api/messages/${id}/reactions`, { method: 'POST', headers, body: JSON.stringify({ emoji }) }), 'Could not update the reaction.'); setMessages((old) => old.map((item) => item._id === id ? data.message : item)); }
+    try { const data = await readResponse(await fetch(apiUrl(`/api/messages/${id}/reactions`), { method: 'POST', headers, body: JSON.stringify({ emoji }) }), 'Could not update the reaction.'); setMessages((old) => old.map((item) => item._id === id ? data.message : item)); }
     catch (error) { setMessageError(error.message); }
   }
   async function clearChatForMe() {
-    const data = await readResponse(await fetch(`/api/conversations/${active._id}/clear`, { method: 'POST', headers }), 'Could not clear this chat.');
+    const data = await readResponse(await fetch(apiUrl(`/api/conversations/${active._id}/clear`), { method: 'POST', headers }), 'Could not clear this chat.');
     clearedAtByConversation.current[active._id] = data.clearedAt;
     setMessages([]); await loadConversations();
   }

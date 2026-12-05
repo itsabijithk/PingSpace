@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Download, FileText, MoreHorizontal, Phone, Paperclip, MessageCircle, Send, Smile, Trash2, Video, X, Ban, Eraser } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
+import { apiUrl } from '../lib/api.js';
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const ACCEPTED_FILES = '.jpg,.jpeg,.png,.webp,.pdf,.doc,.docx';
@@ -14,7 +15,7 @@ function Attachment({ messageId, attachment, token }) {
   const [error, setError] = useState('');
   const [downloading, setDownloading] = useState(false);
   const isImage = attachment.mimeType?.startsWith('image/');
-  const endpoint = `/api/messages/${messageId}/attachments/${attachment._id}`;
+  const endpoint = apiUrl(`/api/messages/${messageId}/attachments/${attachment._id}`);
 
   useEffect(() => {
     if (!isImage) return undefined;

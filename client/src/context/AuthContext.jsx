@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState } from 'react';
+import { apiUrl } from '../lib/api.js';
 
 const AuthContext = createContext(null);
 async function parseResponse(response, fallback) {
@@ -19,7 +20,7 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     if (!token) { setUser(null); setLoading(false); setAuthError(''); return undefined; }
     const controller = new AbortController(); setLoading(true);
-    fetch('/api/auth/me', { headers: { Authorization: `Bearer ${token}` }, signal: controller.signal })
+    fetch(apiUrl('/api/auth/me'), { headers: { Authorization: `Bearer ${token}` }, signal: controller.signal })
       .then(async (response) => {
         if (response.status === 401) { localStorage.removeItem('token'); setToken(null); throw new Error('Your session expired. Please sign in again.'); }
         return parseResponse(response, 'Could not restore your session.');
@@ -32,17 +33,17 @@ export function AuthProvider({ children }) {
   async function authenticate(path, payload) {
     setAuthError('');
     try {
-      const data = await parseResponse(await fetch(`/api/auth/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }), 'Unable to sign in.');
+      const data = await parseResponse(await fetch(apiUrl(`/api/auth/${path}`), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }), 'Unable to sign in.');
       localStorage.setItem('token', data.token); setToken(data.token); setUser(data.user); return data.user;
     } catch (error) { throw new Error(readable(error, 'Unable to sign in.')); }
   }
   function logout() { localStorage.removeItem('token'); setToken(null); setUser(null); setAuthError(''); }
   async function updateUser(payload) {
-    const data = await parseResponse(await fetch('/api/users/profile', { method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(payload) }), 'Could not update your profile.');
+    const data = await parseResponse(await fetch(apiUrl('/api/users/profile'), { method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(payload) }), 'Could not update your profile.');
     setUser(data.user);
   }
   async function setBlockedUser(userId, blocked) {
-    const response = await fetch(`/api/users/${userId}/block`, { method: blocked ? 'PATCH' : 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+    const response = await fetch(apiUrl(`/api/users/${userId}/block`), { method: blocked ? 'PATCH' : 'DELETE', headers: { Authorization: `Bearer ${token}` } });
     await parseResponse(response, blocked ? 'Could not block this person.' : 'Could not unblock this person.');
     setUser((current) => ({ ...current, blockedUsers: blocked ? [...new Set([...(current.blockedUsers || []).map(String), String(userId)])] : (current.blockedUsers || []).filter((id) => String(id) !== String(userId)) }));
   }

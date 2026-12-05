@@ -18,11 +18,11 @@ A real-time messaging app built with React, Vite, Express, MongoDB and Socket.IO
 
 ## Stack
 
-React 18, Vite, Tailwind CSS, Lucide, Node.js, Express, MongoDB/Mongoose, Socket.IO, JWT, bcryptjs.
+React 18, Vite, Tailwind CSS, Lucide, Node.js, Express, MongoDB/Mongoose, Socket.IO, JWT, bcryptjs, and Google's Gemini SDK.
 
 ## Run locally
 
-Requirements: Node.js 22+ and MongoDB 6+ (local or Atlas). The OpenAI Node SDK version in the server dependencies requires Node.js 22 or newer.
+Requirements: Node.js 22+ and MongoDB 6+ (local or Atlas). The Gemini Node SDK version in the server dependencies requires Node.js 22 or newer.
 
 ```bash
 git clone https://github.com/itsabijithk/PingSpace.git
@@ -31,11 +31,11 @@ npm install
 npm --prefix client install
 npm --prefix server install
 cp server/.env.example server/.env
-# Set MONGODB_URI and JWT_SECRET in server/.env
+# Set MONGODB_URI and JWT_SECRET in server/.env. Set GEMINI_API_KEY to enable PingSpace AI.
 npm run dev
 ```
 
-The Vite client runs at http://localhost:5173 and the API at http://localhost:5000. The Vite dev server proxies `/api` and `/socket.io` to the backend. In production, serve the built client over HTTPS and configure the same-origin reverse proxy to forward `/api` and `/socket.io` to Express. Set `CLIENT_URL` to the deployed client origin.
+The Vite client runs at http://localhost:5173 and the API at http://localhost:5000. The Vite dev server proxies `/api` and `/socket.io` to the backend. For a separate Vercel frontend and Render backend, see the deployment section below.
 
 Optional: seed a demo account and conversations (requires reachable MongoDB). **Only use this with a disposable development database:** the seed script deletes all conversations and messages, and removes existing users whose email ends in `@pingspace.app` before adding demo data. Never run it against production or any database containing data you want to keep.
 
@@ -49,7 +49,15 @@ Demo credentials: `demo@pingspace.app` / `PingSpace123!`.
 
 See [`server/.env.example`](server/.env.example). Never commit `.env` or real credentials. `JWT_SECRET` should be a long random value.
 
-PingSpace AI needs an OpenAI API key in the server environment. File uploads are stored privately in `server/uploads` during development; the directory is excluded from Git. Production deployments should mount durable private storage or replace the storage adapter (`put`, `open`, `remove`) with an object storage implementation.
+PingSpace AI uses Gemini. Store `GEMINI_API_KEY` only in the server environment, never in a `VITE_` variable or client bundle. The model is configurable with `GEMINI_MODEL` and defaults to `gemini-3.8-flash`. File uploads are stored privately in `server/uploads` during development; the directory is excluded from Git. Production deployments should use durable private object storage through the storage adapter (`put`, `open`, `remove`).
+
+## Deploying to Vercel and Render
+
+Import the GitHub repository into Vercel and set the Project Root Directory to `client`. Vercel should use the Vite framework, `npm run build`, and `dist` as the output directory. Set `VITE_API_URL` to the public Render service origin. `VITE_SOCKET_URL` is optional and defaults to `VITE_API_URL`. These are public browser configuration values; never put database or AI credentials in Vercel's `VITE_` variables. Redeploy after changing them.
+
+Create a Render Web Service from the same repository with Root Directory `server`, Build Command `npm ci`, Start Command `npm start`, and Health Check Path `/api/health`. Set `CLIENT_URL` to the production Vercel origin. Configure `MONGODB_URI`, a strong `JWT_SECRET`, and `GEMINI_API_KEY` in Render's secret environment settings. Render supplies `PORT`; the server binds to `0.0.0.0` and uses it. The frontend must connect to the Render origin for both `/api` requests and Socket.IO over TLS.
+
+The attachment adapter currently writes to local disk. Do not use Render's ephemeral filesystem for production attachments; use durable private object storage or a paid persistent disk. Call signaling and rate limits are process-local, so keep one backend instance unless shared storage and a Socket.IO adapter are added. Review Render's current free-service limitations before choosing a plan.
 
 ## Audio and video calls
 

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Camera, CameraOff, Mic, MicOff, Phone, PhoneOff, Video } from 'lucide-react';
+import { apiUrl } from '../lib/api.js';
 
 function callId() { return globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`; }
 
@@ -13,7 +14,7 @@ export default function CallManager({ socket, token, user }) {
   function updateCall(update) { setCall((current) => { const next = typeof update === 'function' ? update(current) : update; callRef.current = next; return next; }); }
 
   async function iceServers() {
-    try { const response = await fetch('/api/calls/ice-servers', { headers: { Authorization: `Bearer ${token}` } }); const data = await response.json().catch(() => ({})); if (!response.ok) throw new Error(data.message || 'Could not load call network settings.'); return data.iceServers; }
+    try { const response = await fetch(apiUrl('/api/calls/ice-servers'), { headers: { Authorization: `Bearer ${token}` } }); const data = await response.json().catch(() => ({})); if (!response.ok) throw new Error(data.message || 'Could not load call network settings.'); return data.iceServers; }
     catch { return [{ urls: 'stun:stun.l.google.com:19302' }]; }
   }
   function closeMedia() {

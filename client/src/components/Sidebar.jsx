@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Search, Plus, Palette, LogOut, MessageCircle, Users, X, Check, Sparkles } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
+import { apiUrl } from '../lib/api.js';
 import AiConversationList from './AiConversationList.jsx';
 function avatar(p) { const url = p?.avatar || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(p?.name || 'P')}`; return <img className="avatar" src={url} alt="" />; }
 
@@ -18,7 +19,7 @@ export default function Sidebar({ conversations, active, setActive, online, onCr
     setQuery(value); setError('');
     if (value.trim().length < 2) { setResults([]); return; }
     try {
-      const r = await fetch(`/api/users?search=${encodeURIComponent(value)}`, { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } });
+      const r = await fetch(apiUrl(`/api/users?search=${encodeURIComponent(value)}`), { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } });
       const d = await r.json(); if (!r.ok) throw new Error(d.message || 'Could not search people'); setResults(d.users || []);
     } catch (e) { setError(e.message); }
   }

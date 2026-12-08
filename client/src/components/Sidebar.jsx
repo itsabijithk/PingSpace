@@ -47,9 +47,11 @@ export default function Sidebar({ conversations, active, setActive, online, onCr
             const other = c.isGroup ? null : c.participants.find((p) => p._id !== user._id);
             const title = c.isGroup ? c.name : other?.name || 'Conversation';
             const isOnline = other && online.includes(other._id);
+            const lastAttachment = c.lastMessage?.attachments?.[0];
+            const lastPreview = c.lastMessage?.text || (lastAttachment ? (lastAttachment.mimeType?.startsWith('audio/') ? 'Voice message' : 'Attachment') : 'Start a conversation');
             return <button key={c._id} className={`chat-item ${activeView === 'messages' && active?._id === c._id ? 'selected' : ''}`} onClick={() => setActive(c)}>
               {c.isGroup ? <div className="group-avatar"><Users size={18} /></div> : <div className="avatar-wrap">{avatar(other)}{isOnline && <i className="online-dot" />}</div>}
-              <span className="chat-copy"><b>{title}</b><small>{c.lastMessage?.text || 'Start a conversation'}</small></span>
+              <span className="chat-copy"><b>{title}</b><small>{lastPreview}</small></span>
               <time>{c.lastMessage?.createdAt ? new Date(c.lastMessage.createdAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : ''}</time>
             </button>;
           })}

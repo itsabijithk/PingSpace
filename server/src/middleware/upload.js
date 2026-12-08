@@ -1,14 +1,14 @@
 const multer = require('multer');
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
-const allowedExtensions = new Set(['.jpg', '.jpeg', '.png', '.webp', '.pdf', '.doc', '.docx']);
+const allowedExtensions = new Set(['.jpg', '.jpeg', '.png', '.webp', '.pdf', '.doc', '.docx', '.webm', '.ogg', '.m4a', '.mp4', '.wav', '.mp3']);
 const parser = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: MAX_FILE_SIZE, files: 1, fields: 1, fieldSize: 4000 },
+  limits: { fileSize: MAX_FILE_SIZE, files: 1, fields: 4, fieldSize: 4000 },
   fileFilter(req, file, callback) {
     const normalized = String(file.originalname || '').replace(/\\/g, '/');
     const extension = require('path').extname(normalized).toLowerCase();
-    if (!allowedExtensions.has(extension)) return callback(Object.assign(new Error('Unsupported file type. Choose JPG, JPEG, PNG, WEBP, PDF, DOC or DOCX.'), { status: 415 }));
+    if (!allowedExtensions.has(extension)) return callback(Object.assign(new Error('Unsupported file type. Choose JPG, JPEG, PNG, WEBP, PDF, DOC, DOCX, WEBM, OGG, M4A, MP4, WAV or MP3.'), { status: 415 }));
     callback(null, true);
   }
 }).single('file');

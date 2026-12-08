@@ -59,12 +59,20 @@ exports.upload = async (req, res, next) => {
     if (inspected.error) return res.status(415).json({ message: inspected.error });
     const text = String(req.body.text || '').trim();
     if (text.length > 4000) return res.status(400).json({ message: 'Message text must be 4000 characters or fewer.' });
+    const rawDuration = req.body.duration;
+    let duration;
+    if (rawDuration !== undefined && rawDuration !== '') {
+      const parsedDuration = Number(rawDuration);
+      if (Number.isFinite(parsedDuration) && parsedDuration >= 0 && parsedDuration <= 3600) {
+        duration = Math.round(parsedDuration * 10) / 10;
+      }
+    }
     const conversation = req.conversation || await Conversation.findOne({ _id: req.params.conversationId, participants: req.user._id });
     if (!conversation) return res.status(404).json({ message: 'Conversation not found' });
     if (await directPairBlocked(conversation, req.user._id)) return res.status(403).json({ message: 'File sharing is unavailable because one of you has blocked the other.' });
     storageKey = `${crypto.randomUUID()}${inspected.extension}`;
     await storage.put(storageKey, req.file.buffer);
-    const message = await Message.create({ conversation: conversation._id, sender: req.user._id, text, attachments: [{ originalName: inspected.originalName, storageKey, mimeType: inspected.mimeType, size: inspected.size }] });
+    const message = await Message.create({ conversation: conversation._id, sender: req.user._id, text, attachments: [{ originalName: inspected.originalName, storageKey, mimeType: inspected.mimeType, size: inspected.size, ...(duration !== undefined ? { duration } : {}) }] });
     createdMessageId = message._id; await message.populate('sender', 'name avatar');
     conversation.lastMessage = message._id; conversation.updatedAt = new Date(); await conversation.save();
     req.app.get('io').to(`conversation:${conversation._id}`).emit('message:new', message);

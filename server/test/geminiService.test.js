@@ -40,8 +40,19 @@ test('Gemini service sends ordered history and returns generated text', async ()
   assert.deepEqual(request.contents.map(({ role }) => role), ['user', 'model', 'user']);
   assert.equal(request.contents[1].parts[0].text, 'Reply');
   assert.equal(result.text, 'Gemini test response');
+  assert.equal(constructedOptions.apiVersion, 'v1beta');
   assert.equal(constructedOptions.timeout, 30000);
   assert.equal(constructedOptions.retryOptions.attempts, 1);
+});
+
+test('Gemini service normalizes leading model turns and strips models/ prefix', async () => {
+  process.env.GEMINI_API_KEY = 'test-gemini-key';
+  process.env.GEMINI_MODEL = 'models/gemini-2.5-flash';
+  await generateReply([{ role: 'assistant', content: 'Stale reply' }, { role: 'user', content: 'Hi' }, { role: 'user', content: 'Follow-up' }]);
+  assert.equal(request.model, 'gemini-2.5-flash');
+  assert.deepEqual(request.contents.map(({ role }) => role), ['user']);
+  assert.equal(request.contents[0].parts.length, 2);
+  delete process.env.GEMINI_MODEL;
 });
 
 test('Gemini service reports missing credentials without contacting the provider', async () => {

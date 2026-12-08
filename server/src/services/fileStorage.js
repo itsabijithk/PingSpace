@@ -8,7 +8,7 @@ const root = path.resolve(__dirname, '../../uploads');
 
 async function put(key, buffer) {
   const safeName = path.basename(key);
-  if (safeName !== key || !/^[a-f0-9-]+\.(jpg|png|webp|pdf|doc|docx)$/.test(key)) {
+  if (safeName !== key || !/^[a-f0-9-]+\.(jpg|png|webp|pdf|doc|docx|webm|ogg|m4a|mp4|wav|mp3)$/.test(key)) {
     throw new Error('Invalid storage key');
   }
   await fs.mkdir(root, { recursive: true });
@@ -20,7 +20,7 @@ async function put(key, buffer) {
 
 async function resolveKey(key) {
   const safeName = path.basename(key || '');
-  if (safeName !== key || !/^[a-f0-9-]+\.(jpg|png|webp|pdf|doc|docx)$/.test(key || '')) {
+  if (safeName !== key || !/^[a-f0-9-]+\.(jpg|png|webp|pdf|doc|docx|webm|ogg|m4a|mp4|wav|mp3)$/.test(key || '')) {
     throw new Error('Invalid storage key');
   }
   const target = path.resolve(root, safeName);

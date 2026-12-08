@@ -19,7 +19,13 @@ const definitions = {
       offset = header + 46 + nameLength + extraLength + commentLength;
     }
     return names.has('[Content_Types].xml') && names.has('word/document.xml');
-  } }
+  } },
+  '.webm': { mime: 'audio/webm', detect: (b) => b.length >= 4 && b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3 },
+  '.ogg': { mime: 'audio/ogg', detect: (b) => b.length >= 4 && b.toString('ascii', 0, 4) === 'OggS' },
+  '.m4a': { mime: 'audio/mp4', detect: (b) => b.length >= 12 && b.toString('ascii', 4, 8) === 'ftyp' },
+  '.mp4': { mime: 'audio/mp4', detect: (b) => b.length >= 12 && b.toString('ascii', 4, 8) === 'ftyp' },
+  '.wav': { mime: 'audio/wav', detect: (b) => b.length >= 12 && b.toString('ascii', 0, 4) === 'RIFF' && b.toString('ascii', 8, 12) === 'WAVE' },
+  '.mp3': { mime: 'audio/mpeg', detect: (b) => b.length >= 3 && ((b[0] === 0x49 && b[1] === 0x44 && b[2] === 0x33) || (b[0] === 0xff && (b[1] & 0xe0) === 0xe0)) }
 };
 
 function inspect(file) {
@@ -27,7 +33,7 @@ function inspect(file) {
   const originalName = String(file.originalname || '').replace(/\\/g, '/').split('/').pop().replace(/[\u0000-\u001f\u007f]/g, '').trim();
   const extension = path.extname(originalName).toLowerCase();
   const definition = definitions[extension];
-  if (!definition) return { error: 'Unsupported file type. Choose JPG, JPEG, PNG, WEBP, PDF, DOC or DOCX.' };
+  if (!definition) return { error: 'Unsupported file type. Choose JPG, JPEG, PNG, WEBP, PDF, DOC, DOCX, WEBM, OGG, M4A, MP4, WAV or MP3.' };
   if (!definition.detect(file.buffer)) return { error: 'The file content does not match its file extension.' };
   return {
     originalName: originalName.slice(0, 255) || `attachment${extension}`,

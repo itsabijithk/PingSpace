@@ -39,6 +39,25 @@ test('registration hashes the password and returns a signed session without pass
   assert.equal(jwt.verify(body.token, process.env.JWT_SECRET).id, userId);
 });
 
+test('registration rejects invalid or duplicate emails and supports check-email', async () => {
+  const requestRegistration = (payload) => fetch(`${baseUrl}/api/auth/register`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+  for (const badEmail of ['not-an-email', 'user@localhost', 'user@@example.test', 'user@example..test', 'user@example.c', '.user@example.test']) {
+    const invalid = await requestRegistration({ name: 'Other User', email: badEmail, password: 'safe-test-password' });
+    assert.equal(invalid.status, 400, `Expected 400 for ${badEmail}`);
+    const check = await (await fetch(`${baseUrl}/api/auth/check-email?email=${encodeURIComponent(badEmail)}`)).json();
+    assert.equal(check.valid, false);
+    assert.equal(check.available, false);
+  }
+  const duplicate = await requestRegistration({ name: 'Other User', email: 'TEST@example.test', password: 'safe-test-password' });
+  assert.equal(duplicate.status, 409);
+  const takenCheck = await (await fetch(`${baseUrl}/api/auth/check-email?email=${encodeURIComponent('TEST@example.test')}`)).json();
+  assert.equal(takenCheck.valid, true);
+  assert.equal(takenCheck.available, false);
+  const freeCheck = await (await fetch(`${baseUrl}/api/auth/check-email?email=${encodeURIComponent('fresh@example.test')}`)).json();
+  assert.equal(freeCheck.valid, true);
+  assert.equal(freeCheck.available, true);
+});
+
 test('registration rejects invalid or duplicate phone numbers', async () => {
   const requestRegistration = (payload) => fetch(`${baseUrl}/api/auth/register`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
   const duplicate = await requestRegistration({ name: 'Other User', email: 'other@example.test', phone: '+919876543210', password: 'safe-test-password' });

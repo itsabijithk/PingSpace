@@ -42,7 +42,11 @@ const fixtures = [
   ['photo.webp', Buffer.from('RIFF0000WEBP')],
   ['report.pdf', Buffer.from('%PDF-1.7 test')],
   ['report.doc', Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, 1])],
-  ['report.docx', fakeDocx()]
+  ['report.docx', fakeDocx()],
+  ['voice-note.webm', Buffer.from([0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0x42, 0x86, 0x81])],
+  ['voice-note.ogg', Buffer.from('OggS\x00\x02\x00\x00')],
+  ['voice-note.m4a', Buffer.from('\x00\x00\x00\x18ftypM4A \x00\x00\x00\x00')],
+  ['voice-note.wav', Buffer.from('RIFF\x24\x00\x00\x00WAVE')]
 ];
 
 test('message JSON keeps storage keys private and supports attachment-only messages', () => {
@@ -119,6 +123,20 @@ for (const [name, bytes] of fixtures) {
     assert.equal(result.message.attachments[0].size, bytes.length);
   });
 }
+
+test('voice attachment upload stores optional duration without requiring text', async () => {
+  const form = new FormData();
+  form.append('file', new Blob([Buffer.from([0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0x42, 0x86, 0x81])]), 'voice-message.webm');
+  form.append('duration', '12.4');
+  const response = await fetch(`${baseUrl}/api/messages/${conversationId}/attachments`, {
+    method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: form
+  });
+  const result = await response.json();
+  assert.equal(response.status, 201);
+  assert.equal(result.message.text, '');
+  assert.equal(result.message.attachments[0].mimeType, 'audio/webm');
+  assert.equal(result.message.attachments[0].duration, 12.4);
+});
 
 test('text-only JSON message route still accepts normal messaging', async () => {
   const response = await fetch(`${baseUrl}/api/messages`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ conversationId, text: 'normal message' }) });

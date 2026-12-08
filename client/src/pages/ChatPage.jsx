@@ -118,10 +118,10 @@ export default function ChatPage({ theme, setTheme }) {
     const data = await readResponse(await fetch(apiUrl('/api/messages'), { method: 'POST', headers, body: JSON.stringify({ conversationId: active._id, text }) }), 'Message could not be sent.');
     setMessages((old) => old.some((message) => message._id === data.message._id) ? old : [...old, data.message]); loadConversations();
   }
-  function upload(file, text = '') {
+  function upload(file, text = '', duration = undefined) {
     if (!active?._id) return Promise.reject(new Error('Choose a conversation before uploading a file.'));
     return new Promise((resolve, reject) => {
-      const data = new FormData(); data.append('file', file); if (text) data.append('text', text);
+      const data = new FormData(); data.append('file', file); if (text) data.append('text', text); if (duration !== undefined && duration !== null) data.append('duration', String(duration));
       setUploadProgress(0); setUploadError('');
       const request = new XMLHttpRequest(); request.open('POST', apiUrl(`/api/messages/${active._id}/attachments`)); request.setRequestHeader('Authorization', `Bearer ${token}`);
       request.upload.onprogress = (event) => { if (event.lengthComputable) setUploadProgress(Math.round((event.loaded / event.total) * 100)); };
@@ -170,8 +170,10 @@ export default function ChatPage({ theme, setTheme }) {
 
   return <main className="app-shell">
     <Sidebar conversations={conversations} active={active} setActive={selectConversation} online={online} onCreate={createConversation} mobileOpen={mobileOpen} setMobileOpen={setMobileOpen} theme={theme} setTheme={setTheme} activeView={activeView} onSelectView={(view) => { setActiveView(view); setMobileOpen(false); }} aiConversations={aiConversations} activeAIConversation={activeAI} onSelectAI={(conversation) => { setActiveAI(conversation); localStorage.setItem('activeAIConversationId', conversation._id); setActiveView('ai'); setMobileOpen(false); }} onNewAIConversation={createAIConversation}/>
-    {listError && <div className="chat-state-banner" role="alert">{listError}<button onClick={() => { loadConversations(); loadAI(); }}>Retry</button></div>}
-    {activeView === 'ai' ? <AiAssistantPage conversation={activeAI} onNewConversation={createAIConversation} onConversationUpdated={updateAIConversation} onBack={() => setMobileOpen(true)} token={token} user={user} aiError={aiError}/> : <Conversation key={active?._id || 'empty'} conversation={active} messages={messagesFor === active?._id ? messages : []} loading={messageLoading} error={messageError} onSend={send} onUpload={upload} uploadProgress={uploadProgress} uploadError={uploadError} setUploadError={setUploadError} onDelete={removeMessage} onReact={react} typing={typing} online={online} onTyping={type} onBack={() => setMobileOpen(true)} onClearChat={clearChatForMe} onToggleBlock={toggleBlock} isBlocked={isBlocked} onCall={(callType) => window.dispatchEvent(new CustomEvent('pingspace:start-call', { detail: { callType, conversation: active } }))}/>}
+    <div className="chat-main">
+      {listError && <div className="chat-state-banner" role="alert"><span>{listError}</span><button onClick={() => { loadConversations(); loadAI(); }}>Retry</button></div>}
+      {activeView === 'ai' ? <AiAssistantPage conversation={activeAI} onNewConversation={createAIConversation} onConversationUpdated={updateAIConversation} onBack={() => setMobileOpen(true)} token={token} user={user} aiError={aiError}/> : <Conversation key={active?._id || 'empty'} conversation={active} messages={messagesFor === active?._id ? messages : []} loading={messageLoading} error={messageError} onSend={send} onUpload={upload} uploadProgress={uploadProgress} uploadError={uploadError} setUploadError={setUploadError} onDelete={removeMessage} onReact={react} typing={typing} online={online} onTyping={type} onBack={() => setMobileOpen(true)} onClearChat={clearChatForMe} onToggleBlock={toggleBlock} isBlocked={isBlocked} onCall={(callType) => window.dispatchEvent(new CustomEvent('pingspace:start-call', { detail: { callType, conversation: active } }))}/>}
+    </div>
     {socketClient && <CallManager socket={socketClient} token={token} user={user}/>}
   </main>;
 }

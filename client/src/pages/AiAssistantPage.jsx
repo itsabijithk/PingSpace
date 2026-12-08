@@ -27,7 +27,7 @@ export default function AiAssistantPage({ conversation, onNewConversation, onCon
   useEffect(() => {
     const id = ++requestId.current;
     const pending = pendingMessage.current;
-    setMessages(pending && pending.conversationId === conversation?._id ? [pending.message] : []);
+    setMessages(pending && (!pending.conversationId || pending.conversationId === conversation?._id) ? [pending.message] : []);
     setError('');
     if (!conversation) { setLoading(false); return undefined; }
     let active = true;
